@@ -1,0 +1,193 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "GOALZONE user profile, favorite teams/leagues/players, alert preferences, and subscription tier.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "displayName": { "type": "string" },
+        "photoUrl": { "type": "string" },
+        "favoriteTeamId": { "type": "string" },
+        "favoriteTeamName": { "type": "string" },
+        "favoriteTeamLeague": { "type": "string" },
+        "favoriteLeagueIds": { "type": "array" },
+        "favoritePlayerIds": { "type": "array" },
+        "savedMatchIds": { "type": "array" },
+        "preferredLanguage": { "type": "string", "enum": ["ar", "en"] },
+        "darkMode": { "type": "boolean" },
+        "goalAlerts": { "type": "boolean" },
+        "kickoffAlerts": { "type": "boolean" },
+        "redCardAlerts": { "type": "boolean" },
+        "breakingNewsAlerts": { "type": "boolean" },
+        "transferAlerts": { "type": "boolean" },
+        "proPlan": { "type": "string", "enum": ["FREE", "PRO"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "displayName",
+        "favoriteLeagueIds",
+        "favoritePlayerIds",
+        "savedMatchIds",
+        "preferredLanguage",
+        "darkMode",
+        "goalAlerts",
+        "kickoffAlerts",
+        "redCardAlerts",
+        "breakingNewsAlerts",
+        "transferAlerts",
+        "proPlan",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "UserNotification": {
+      "title": "UserNotification",
+      "description": "Smart match and breaking news notification history entry.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "body": { "type": "string" },
+        "category": { "type": "string", "enum": ["GOAL", "KICKOFF", "FULLTIME", "HALFTIME", "RED_CARD", "PENALTY", "LINEUP", "BREAKING_NEWS", "TRANSFER"] },
+        "matchId": { "type": "string" },
+        "read": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "body", "category", "read", "createdAt", "updatedAt"]
+    },
+    "AdminMember": {
+      "title": "AdminMember",
+      "description": "Admin and moderator role registry.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "displayName": { "type": "string" },
+        "email": { "type": "string" },
+        "role": { "type": "string", "enum": ["ADMIN", "MODERATOR"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "email", "role", "createdAt", "updatedAt"]
+    },
+    "EditorialNewsArticle": {
+      "title": "EditorialNewsArticle",
+      "description": "Admin-managed football news and breaking alerts.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "summary": { "type": "string" },
+        "category": { "type": "string" },
+        "leagueTag": { "type": "string" },
+        "imageUrl": { "type": "string" },
+        "sourceName": { "type": "string" },
+        "sourceUrl": { "type": "string" },
+        "breakingNews": { "type": "boolean" },
+        "published": { "type": "boolean" },
+        "authorId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "summary", "category", "leagueTag", "sourceName", "breakingNews", "published", "authorId", "createdAt", "updatedAt"]
+    },
+    "TransferItem": {
+      "title": "TransferItem",
+      "description": "Admin-curated football transfer market updates and rumors.",
+      "type": "object",
+      "properties": {
+        "playerName": { "type": "string" },
+        "fromClub": { "type": "string" },
+        "toClub": { "type": "string" },
+        "fee": { "type": "string" },
+        "status": { "type": "string", "enum": ["OFFICIAL", "POTENTIAL", "RUMOR"] },
+        "contractInfo": { "type": "string" },
+        "notes": { "type": "string" },
+        "published": { "type": "boolean" },
+        "authorId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["playerName", "fromClub", "toClub", "fee", "status", "published", "authorId", "createdAt", "updatedAt"]
+    },
+    "SponsorAd": {
+      "title": "SponsorAd",
+      "description": "In-app sponsor banner and partner placement managed by admins.",
+      "type": "object",
+      "properties": {
+        "sponsorName": { "type": "string" },
+        "headline": { "type": "string" },
+        "ctaLabel": { "type": "string" },
+        "targetUrl": { "type": "string" },
+        "active": { "type": "boolean" },
+        "authorId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["sponsorName", "headline", "ctaLabel", "targetUrl", "active", "authorId", "createdAt", "updatedAt"]
+    },
+    "ContentReport": {
+      "title": "ContentReport",
+      "description": "User-submitted issue or content moderation report.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "targetType": { "type": "string", "enum": ["MATCH", "NEWS", "TRANSFER", "COMMENT", "BUG"] },
+        "targetId": { "type": "string" },
+        "reason": { "type": "string" },
+        "status": { "type": "string", "enum": ["OPEN", "RESOLVED", "DISMISSED"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "targetType", "targetId", "reason", "status", "createdAt", "updatedAt"]
+    },
+    "SubscriptionRequest": {
+      "title": "SubscriptionRequest",
+      "description": "GOALZONE PRO subscription request reviewed by admins.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "plan": { "type": "string", "enum": ["PRO_MONTHLY", "PRO_ANNUAL"] },
+        "status": { "type": "string", "enum": ["PENDING", "APPROVED", "REJECTED"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "plan", "status", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User profiles, favorites, and preferences isolated per user."
+    },
+    "/users/{userId}/notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/UserNotification" },
+      "description": "Per-user smart notification history."
+    },
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminMember" },
+      "description": "Admin and moderator access list."
+    },
+    "/news_articles/{articleId}": {
+      "schema": { "$ref": "#/entities/EditorialNewsArticle" },
+      "description": "Published editorial and breaking news articles."
+    },
+    "/transfer_updates/{transferId}": {
+      "schema": { "$ref": "#/entities/TransferItem" },
+      "description": "Published transfer updates and rumors."
+    },
+    "/sponsor_ads/{adId}": {
+      "schema": { "$ref": "#/entities/SponsorAd" },
+      "description": "Active sponsor placements shown to free-tier users."
+    },
+    "/reports/{reportId}": {
+      "schema": { "$ref": "#/entities/ContentReport" },
+      "description": "User reports reviewed in Admin Dashboard."
+    },
+    "/subscription_requests/{requestId}": {
+      "schema": { "$ref": "#/entities/SubscriptionRequest" },
+      "description": "GOALZONE PRO subscription upgrade requests."
+    }
+  }
+}

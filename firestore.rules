@@ -1,0 +1,358 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isBootstrapAdmin() {
+      return isSignedIn() &&
+        request.auth.token.email == 'elshrefm545@gmail.com' &&
+        request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isBootstrapAdmin() || (
+        isSignedIn() &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidStringList(listVal, maxLen) {
+      return listVal is list &&
+        listVal.size() <= maxLen &&
+        (listVal.size() == 0 || (listVal[0] is string && listVal[0].size() <= 80));
+    }
+
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+        (!('photoUrl' in data) || (data.photoUrl is string && data.photoUrl.size() <= 500)) &&
+        (!('favoriteTeamId' in data) || (data.favoriteTeamId is string && data.favoriteTeamId.size() <= 64)) &&
+        (!('favoriteTeamName' in data) || (data.favoriteTeamName is string && data.favoriteTeamName.size() <= 100)) &&
+        (!('favoriteTeamLeague' in data) || (data.favoriteTeamLeague is string && data.favoriteTeamLeague.size() <= 64)) &&
+        isValidStringList(data.favoriteLeagueIds, 20) &&
+        isValidStringList(data.favoritePlayerIds, 30) &&
+        isValidStringList(data.savedMatchIds, 50) &&
+        data.preferredLanguage in ['ar', 'en'] &&
+        data.darkMode is bool &&
+        data.goalAlerts is bool &&
+        data.kickoffAlerts is bool &&
+        data.redCardAlerts is bool &&
+        data.breakingNewsAlerts is bool &&
+        data.transferAlerts is bool &&
+        data.proPlan in ['FREE', 'PRO'];
+    }
+
+    function isValidNotification(data) {
+      return data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+        data.body is string && data.body.size() >= 1 && data.body.size() <= 500 &&
+        data.category in ['GOAL', 'KICKOFF', 'FULLTIME', 'HALFTIME', 'RED_CARD', 'PENALTY', 'LINEUP', 'BREAKING_NEWS', 'TRANSFER'] &&
+        (!('matchId' in data) || (data.matchId is string && data.matchId.size() <= 64)) &&
+        data.read is bool;
+    }
+
+    function isValidAdminMember(data) {
+      return data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128 &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 120 &&
+        data.role in ['ADMIN', 'MODERATOR'];
+    }
+
+    function isValidNewsArticle(data) {
+      return data.title is string && data.title.size() >= 3 && data.title.size() <= 200 &&
+        data.summary is string && data.summary.size() >= 3 && data.summary.size() <= 2000 &&
+        data.category is string && data.category.size() >= 1 && data.category.size() <= 40 &&
+        data.leagueTag is string && data.leagueTag.size() >= 1 && data.leagueTag.size() <= 40 &&
+        (!('imageUrl' in data) || (data.imageUrl is string && data.imageUrl.size() <= 500)) &&
+        data.sourceName is string && data.sourceName.size() >= 1 && data.sourceName.size() <= 80 &&
+        (!('sourceUrl' in data) || (data.sourceUrl is string && data.sourceUrl.size() <= 500)) &&
+        data.breakingNews is bool &&
+        data.published is bool &&
+        data.authorId is string && data.authorId.size() >= 1 && data.authorId.size() <= 128;
+    }
+
+    function isValidTransferItem(data) {
+      return data.playerName is string && data.playerName.size() >= 2 && data.playerName.size() <= 100 &&
+        data.fromClub is string && data.fromClub.size() >= 2 && data.fromClub.size() <= 100 &&
+        data.toClub is string && data.toClub.size() >= 2 && data.toClub.size() <= 100 &&
+        data.fee is string && data.fee.size() >= 1 && data.fee.size() <= 60 &&
+        data.status in ['OFFICIAL', 'POTENTIAL', 'RUMOR'] &&
+        (!('contractInfo' in data) || (data.contractInfo is string && data.contractInfo.size() <= 160)) &&
+        (!('notes' in data) || (data.notes is string && data.notes.size() <= 500)) &&
+        data.published is bool &&
+        data.authorId is string && data.authorId.size() >= 1 && data.authorId.size() <= 128;
+    }
+
+    function isValidSponsorAd(data) {
+      return data.sponsorName is string && data.sponsorName.size() >= 2 && data.sponsorName.size() <= 80 &&
+        data.headline is string && data.headline.size() >= 2 && data.headline.size() <= 160 &&
+        data.ctaLabel is string && data.ctaLabel.size() >= 1 && data.ctaLabel.size() <= 40 &&
+        data.targetUrl is string && data.targetUrl.size() >= 5 && data.targetUrl.size() <= 500 &&
+        data.active is bool &&
+        data.authorId is string && data.authorId.size() >= 1 && data.authorId.size() <= 128;
+    }
+
+    function isValidReport(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.targetType in ['MATCH', 'NEWS', 'TRANSFER', 'COMMENT', 'BUG'] &&
+        data.targetId is string && data.targetId.size() >= 1 && data.targetId.size() <= 100 &&
+        data.reason is string && data.reason.size() >= 3 && data.reason.size() <= 500 &&
+        data.status in ['OPEN', 'RESOLVED', 'DISMISSED'];
+    }
+
+    function isValidSubscriptionRequest(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.plan in ['PRO_MONTHLY', 'PRO_ANNUAL'] &&
+        data.status in ['PENDING', 'APPROVED', 'REJECTED'];
+    }
+
+    // 1. User Profiles & Subcollections
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isValidId(userId) &&
+        isOwner(userId) &&
+        incoming().userId == request.auth.uid &&
+        incoming().proPlan == 'FREE' &&
+        incoming().keys().hasAll([
+          'userId', 'displayName', 'favoriteLeagueIds', 'favoritePlayerIds',
+          'savedMatchIds', 'preferredLanguage', 'darkMode', 'goalAlerts',
+          'kickoffAlerts', 'redCardAlerts', 'breakingNewsAlerts', 'transferAlerts',
+          'proPlan', 'createdAt', 'updatedAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'userId', 'displayName', 'photoUrl', 'favoriteTeamId', 'favoriteTeamName',
+          'favoriteTeamLeague', 'favoriteLeagueIds', 'favoritePlayerIds', 'savedMatchIds',
+          'preferredLanguage', 'darkMode', 'goalAlerts', 'kickoffAlerts',
+          'redCardAlerts', 'breakingNewsAlerts', 'transferAlerts', 'proPlan',
+          'createdAt', 'updatedAt'
+        ]) &&
+        incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+        incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+        isValidUserProfile(incoming());
+
+      allow update: if isValidId(userId) &&
+        isValidUserProfile(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+        (
+          (
+            isAdmin() &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['proPlan', 'updatedAt'])
+          ) ||
+          (
+            isOwner(userId) &&
+            incoming().proPlan == existing().proPlan &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'displayName', 'photoUrl', 'favoriteTeamId', 'favoriteTeamName',
+              'favoriteTeamLeague', 'favoriteLeagueIds', 'favoritePlayerIds',
+              'savedMatchIds', 'preferredLanguage', 'darkMode', 'goalAlerts',
+              'kickoffAlerts', 'redCardAlerts', 'breakingNewsAlerts',
+              'transferAlerts', 'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isValidId(userId) && isOwner(userId);
+
+      match /notifications/{notificationId} {
+        allow get: if isValidId(userId) && isValidId(notificationId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId);
+        allow create: if isValidId(userId) && isValidId(notificationId) &&
+          isOwner(userId) &&
+          incoming().keys().hasAll(['title', 'body', 'category', 'read', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['title', 'body', 'category', 'matchId', 'read', 'createdAt', 'updatedAt']) &&
+          incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+          incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+          isValidNotification(incoming());
+        allow update: if isValidId(userId) && isValidId(notificationId) &&
+          isOwner(userId) &&
+          isValidNotification(incoming()) &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['read', 'updatedAt']);
+        allow delete: if isValidId(userId) && isValidId(notificationId) && isOwner(userId);
+      }
+    }
+
+    // 2. Admins / Moderators Registry
+    match /admins/{adminUid} {
+      allow get: if isValidId(adminUid) && (isOwner(adminUid) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(adminUid) &&
+        isAdmin() &&
+        incoming().uid == adminUid &&
+        incoming().keys().hasAll(['uid', 'displayName', 'email', 'role', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['uid', 'displayName', 'email', 'role', 'createdAt', 'updatedAt']) &&
+        incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+        incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+        isValidAdminMember(incoming());
+      allow update: if isValidId(adminUid) &&
+        isAdmin() &&
+        isValidAdminMember(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'role', 'updatedAt']);
+      allow delete: if isValidId(adminUid) && isAdmin();
+    }
+
+    // 3. Editorial & Breaking News Articles
+    match /news_articles/{articleId} {
+      allow get: if isValidId(articleId) && isSignedIn() && (existing().published == true || isAdmin());
+      allow list: if isSignedIn() && (existing().published == true || isAdmin());
+      allow create: if isValidId(articleId) &&
+        isAdmin() &&
+        incoming().authorId == request.auth.uid &&
+        incoming().keys().hasAll([
+          'title', 'summary', 'category', 'leagueTag', 'sourceName',
+          'breakingNews', 'published', 'authorId', 'createdAt', 'updatedAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'title', 'summary', 'category', 'leagueTag', 'imageUrl',
+          'sourceName', 'sourceUrl', 'breakingNews', 'published',
+          'authorId', 'createdAt', 'updatedAt'
+        ]) &&
+        incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+        incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+        isValidNewsArticle(incoming());
+      allow update: if isValidId(articleId) &&
+        isAdmin() &&
+        isValidNewsArticle(incoming()) &&
+        incoming().authorId == existing().authorId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'summary', 'category', 'leagueTag', 'imageUrl',
+          'sourceName', 'sourceUrl', 'breakingNews', 'published', 'updatedAt'
+        ]);
+      allow delete: if isValidId(articleId) && isAdmin();
+    }
+
+    // 4. Transfer Market Updates
+    match /transfer_updates/{transferId} {
+      allow get: if isValidId(transferId) && isSignedIn() && (existing().published == true || isAdmin());
+      allow list: if isSignedIn() && (existing().published == true || isAdmin());
+      allow create: if isValidId(transferId) &&
+        isAdmin() &&
+        incoming().authorId == request.auth.uid &&
+        incoming().keys().hasAll([
+          'playerName', 'fromClub', 'toClub', 'fee', 'status',
+          'published', 'authorId', 'createdAt', 'updatedAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'playerName', 'fromClub', 'toClub', 'fee', 'status',
+          'contractInfo', 'notes', 'published', 'authorId', 'createdAt', 'updatedAt'
+        ]) &&
+        incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+        incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+        isValidTransferItem(incoming());
+      allow update: if isValidId(transferId) &&
+        isAdmin() &&
+        isValidTransferItem(incoming()) &&
+        incoming().authorId == existing().authorId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'playerName', 'fromClub', 'toClub', 'fee', 'status',
+          'contractInfo', 'notes', 'published', 'updatedAt'
+        ]);
+      allow delete: if isValidId(transferId) && isAdmin();
+    }
+
+    // 5. Sponsor Ads
+    match /sponsor_ads/{adId} {
+      allow get: if isValidId(adId) && isSignedIn() && (existing().active == true || isAdmin());
+      allow list: if isSignedIn() && (existing().active == true || isAdmin());
+      allow create: if isValidId(adId) &&
+        isAdmin() &&
+        incoming().authorId == request.auth.uid &&
+        incoming().keys().hasAll(['sponsorName', 'headline', 'ctaLabel', 'targetUrl', 'active', 'authorId', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['sponsorName', 'headline', 'ctaLabel', 'targetUrl', 'active', 'authorId', 'createdAt', 'updatedAt']) &&
+        incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+        incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+        isValidSponsorAd(incoming());
+      allow update: if isValidId(adId) &&
+        isAdmin() &&
+        isValidSponsorAd(incoming()) &&
+        incoming().authorId == existing().authorId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['sponsorName', 'headline', 'ctaLabel', 'targetUrl', 'active', 'updatedAt']);
+      allow delete: if isValidId(adId) && isAdmin();
+    }
+
+    // 6. Content & Issue Reports
+    match /reports/{reportId} {
+      allow get: if isValidId(reportId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow create: if isValidId(reportId) &&
+        isSignedIn() &&
+        incoming().userId == request.auth.uid &&
+        incoming().status == 'OPEN' &&
+        incoming().keys().hasAll(['userId', 'targetType', 'targetId', 'reason', 'status', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'targetType', 'targetId', 'reason', 'status', 'createdAt', 'updatedAt']) &&
+        incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+        incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+        isValidReport(incoming());
+      allow update: if isValidId(reportId) &&
+        isAdmin() &&
+        isValidReport(incoming()) &&
+        existing().status == 'OPEN' &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+      allow delete: if isValidId(reportId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+    }
+
+    // 7. GOALZONE PRO Subscription Requests
+    match /subscription_requests/{requestId} {
+      allow get: if isValidId(requestId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow create: if isValidId(requestId) &&
+        isSignedIn() &&
+        incoming().userId == request.auth.uid &&
+        incoming().status == 'PENDING' &&
+        incoming().keys().hasAll(['userId', 'plan', 'status', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'plan', 'status', 'createdAt', 'updatedAt']) &&
+        incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+        incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+        isValidSubscriptionRequest(incoming());
+      allow update: if isValidId(requestId) &&
+        isAdmin() &&
+        isValidSubscriptionRequest(incoming()) &&
+        existing().status == 'PENDING' &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+      allow delete: if isValidId(requestId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+    }
+  }
+}
